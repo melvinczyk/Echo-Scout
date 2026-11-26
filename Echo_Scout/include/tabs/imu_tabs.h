@@ -20,8 +20,11 @@ namespace ImuTabs {
     }
 }
 
-namespace CubeTab  { void drawTab(); void tick(); }
-namespace PlumbTab { void drawTab(); void tick(); }
-namespace ScopeTab { void drawTab(); void tick(); }
+namespace CubeTab    { void drawTab(); void tick(); }
+namespace PlumbTab   { void drawTab(); void tick(); }
+namespace ScopeTab   { void drawTab(); void tick(); }
+namespace HorizonTab { void drawTab(); void tick(); }
+namespace AxesTab    { void drawTab(); void tick(); }
+namespace GravityTab { void drawTab(); void tick(); }
 
 #endif

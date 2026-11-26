@@ -8,6 +8,7 @@
 
 static Blip blips[3] = {{0, 0, false}, {0, 0, false}, {0, 0, false}};
 static bool farZoneDrawn[4] = {false, false, false, false};
+static bool prevDeviceMoving = false;
 
 static float prevDashDist = -9999;
 static float prevDashAngle = -9999;
@@ -144,6 +145,7 @@ void drawRadarBase() {
     blips[i].active = false;
   clearAllFarZones();
   resetDashboard();
+  prevDeviceMoving = !RadarState::deviceMoving;  // force redraw on entry
   buildGridTable();
 
   drawConeGrid();
@@ -153,6 +155,18 @@ void drawRadarBase() {
 }
 
 void tickRadar() {
+  // If radar wasn't found at boot (e.g. battery power-on delay), keep retrying
+  // every 2 seconds so plugging in or a slow power ramp recovers automatically.
+  if (!RadarState::found) {
+    static uint32_t retryMs = 0;
+    if (millis() - retryMs > 2000) {
+      retryMs = millis();
+      radarInit();
+      if (RadarState::found) drawRadarBase();
+    }
+    return;
+  }
+
   radarProcessSerial();
 
   static bool wasReady = false;
@@ -180,4 +194,11 @@ void tickRadar() {
     drawFarZone(z, RadarState::farZone[z]);
 
   updateDashboard(RadarState::distance, RadarState::azimuth, RadarState::speed, RadarState::present);
+
+  // Motion indicator: small dot in header — green = stable, amber = moving
+  if (RadarState::deviceMoving != prevDeviceMoving) {
+    prevDeviceMoving = RadarState::deviceMoving;
+    uint16_t col = RadarState::deviceMoving ? Display::Colors::AMBER : Display::Colors::GREEN_DIM;
+    Display::tft.fillCircle(Display::SCREEN_W - 8, Display::HEADER_H / 2, 3, col);
+  }
 }

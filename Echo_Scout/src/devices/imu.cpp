@@ -23,6 +23,7 @@ bool imuInit() {
         return false;
     }
     bno.enableReport(SH2_STEP_COUNTER, 1000000);
+    bno.enableReport(SH2_LINEAR_ACCELERATION, 10000);  // 100 Hz for path integration
     ImuState::ready = true;
     return true;
 }
@@ -30,6 +31,16 @@ bool imuInit() {
 bool imuUpdate() {
     if (!ImuState::ready) return false;
     if (!bno.getSensorEvent(&sensorVal)) return false;
+
+    // Linear acceleration: gravity-removed, in sensor frame (m/s²)
+    if (sensorVal.sensorId == SH2_LINEAR_ACCELERATION) {
+        ImuState::linAccX = sensorVal.un.linearAcceleration.x;
+        ImuState::linAccY = sensorVal.un.linearAcceleration.z;   // remap to match quat axes
+        ImuState::linAccZ = -sensorVal.un.linearAcceleration.y;
+        ImuState::linAccReady = true;
+        return false;  // don't trigger a render update for LA alone
+    }
+
     if (sensorVal.sensorId != SH2_GAME_ROTATION_VECTOR) return false;
 
     float ci = sensorVal.un.gameRotationVector.i;

@@ -41,7 +41,8 @@ namespace Display {
         SPIRIT,
         TOF,
         MAP3D,
-        SURVEYOR
+        SURVEYOR,
+        TRACKER
     };
 
     struct Button {

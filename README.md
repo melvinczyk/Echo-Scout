@@ -1,12 +1,20 @@
+<div align="center">
+
+<img src="Echo_Scout/logo/echo_scout_anim.gif" alt="Echo Scout" width="560"/>
+
 # Echo Scout
 
+<p width="80%">
 A small 2.8" handheld device that detects people and maps out rooms in real time. It doesn't just tell you if someone is nearby, but it shows you where they are. The mmWave radar covers an 80 degree area in front of the user, while the 8x8 ToF sensor maps the surrounding space into a 3D point cloud relative to the user.
+</p>
+
+</div>
 
 ---
 
 ## Hardware
 
-<table>
+<table align="center">
   <tr>
     <td align="center" width="25%">
       <img src="https://store.freenove.com/cdn/shop/files/FNK0104B.PT02.jpg?v=1758974333&width=1946" width="180" alt="Freenove ESP32-S3 CYD"/><br/>
@@ -27,19 +35,24 @@ A small 2.8" handheld device that detects people and maps out rooms in real time
   </tr>
 </table>
 
+<div align="center">
+
 | Component | Part | Role |
-|---|---|---|
-| Display & Processor | Freenove ESP32-S3 CYD (2.8") | Main MCU with built-in touchscreen |
-| mmWave Radar | Ai-Thinker RD-03D | Detects and tracks people |
-| ToF Sensor | SparkFun VL53L5CX | 8x8 depth grid for room mapping |
-| IMU | Adafruit BNO085 | Orientation, heading, compass |
+|:---|:---|:---|
+| **Display & Processor** | Freenove ESP32-S3 CYD (2.8") | Main MCU with built-in touchscreen |
+| **mmWave Radar** | Ai-Thinker RD-03D | Detects and tracks people |
+| **ToF Sensor** | SparkFun VL53L5CX | 8x8 depth grid for room mapping |
+| **IMU** | Adafruit BNO085 | Orientation, heading, compass |
+
+</div>
 
 ---
 
 ## What It Does
 
-- **People detection:** mmWave radar picks up and tracks people nearby and through thin walls
-- **Room mapping:** the 8x8 ToF sensor builds a depth map of the space in front and around you
-- **Orientation:** the IMU tracks heading and tilt and acceleration used for positioning and a compass
-- **Touchscreen display:** all data visualized on the 2.8" screen in real time
-
+| | |
+|:---|:---|
+| **People detection** | mmWave radar picks up and tracks people nearby and through thin walls |
+| **Room mapping** | the 8x8 ToF sensor builds a depth map of the space in front and around you |
+| **Orientation** | the IMU tracks heading and tilt and acceleration used for positioning and a compass |
+| **Touchscreen display** | all data visualized on the 2.8" screen in real time |

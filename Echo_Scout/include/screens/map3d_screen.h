@@ -25,5 +25,6 @@ namespace Map3dScreen {
 void drawMap3dBase();
 void tickMap3d();
 void handleMap3dTouch(int tx, int ty);
+void map3dRebuildLUT();   // call from applySettings() when palette changes
 
 #endif

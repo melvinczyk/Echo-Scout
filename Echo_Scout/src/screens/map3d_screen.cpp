@@ -6,6 +6,7 @@
 #include "devices/touch.h"
 #include "devices/device_state.h"
 #include "base/settings.h"
+#include "base/color_scheme.h"
 #include <esp_heap_caps.h>
 
 // ── Layout ───────────────────────────────────────────────────────────────────
@@ -54,11 +55,15 @@ static inline uint32_t voxelSlot(int wx, int wy, int wz) {
 }
 
 // ── Render-skip state ─────────────────────────────────────────────────────────
-// Skip renderView() when orientation barely changed AND no new points added.
-// Eliminates constant re-renders from hand tremor when the view is static.
 static bool  s_newPoints = false;
 static float s_lastQR=0, s_lastQI=0, s_lastQJ=0, s_lastQK=0;
 static constexpr float RENDER_SKIP_DQ = 0.012f;  // ~0.7° total quaternion delta
+
+// ── Capture-skip state ────────────────────────────────────────────────────────
+// Only store new points when the device has rotated enough to see new geometry.
+// Prevents flooding the cloud with identical noisy frames at 50 Hz.
+static float s_capQR=0, s_capQI=0, s_capQJ=0, s_capQK=0;
+static constexpr float CAP_DQ = 0.05f;   // ~3° rotation before next capture
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 static constexpr float ZONE_STEP = 5.625f * 3.14159265f / 180.0f;
@@ -99,29 +104,16 @@ static bool projectFP(float wx, float wy, float wz, int& gx, int& gy) {
 static uint16_t distColLUT[256];
 
 static void buildDistColLUT() {
-    struct Stop { float t; uint8_t r, g, b; };
-    static const Stop stops[] = {
-        {0.00f,   0,   0,   0},
-        {0.25f,  60,   0, 100},
-        {0.50f, 180,   0,  40},
-        {0.65f, 240,  60,   0},
-        {0.80f, 255, 160,   0},
-        {0.92f, 255, 240,  60},
-        {1.00f, 255, 255, 255},
-    };
+    float maxMm = (float)cfgMap3dMaxRange();
+    auto pal = (ColorScheme::Palette)cfg.mapPaletteIdx;
     for (int idx = 0; idx < 256; idx++) {
-        float t = 1.0f - (idx * 16.0f * (1.0f / 4000.0f));
-        if (t < 0.0f) t = 0.0f;
-        if (t > 1.0f) t = 1.0f;
-        int i = 0;
-        while (i < 5 && t > stops[i+1].t) i++;
-        float f = (t - stops[i].t) / (stops[i+1].t - stops[i].t);
-        uint8_t r = (uint8_t)(stops[i].r + f*(int)(stops[i+1].r - stops[i].r));
-        uint8_t g = (uint8_t)(stops[i].g + f*(int)(stops[i+1].g - stops[i].g));
-        uint8_t b = (uint8_t)(stops[i].b + f*(int)(stops[i+1].b - stops[i].b));
-        distColLUT[idx] = (uint16_t)(((r>>3)<<11)|((g>>2)<<5)|(b>>3));
+        float distMm = idx * 16.0f;
+        distColLUT[idx] = ColorScheme::fromDist(pal, distMm, maxMm);
     }
 }
+
+// Called from applySettings() whenever palette or max-range changes
+void map3dRebuildLUT() { buildDistColLUT(); }
 
 static inline uint16_t distCol(float d) {
     uint32_t idx = (uint32_t)d >> 4;
@@ -150,6 +142,28 @@ static inline void gridAccum(int gx, int gy, uint16_t dist_mm) {
         c.minDist = (c.minDist & 0x8000u) | (dist_mm & 0x7FFFu);
 }
 
+// ── Outlier rejection ─────────────────────────────────────────────────────────
+// Compares each zone to its 8 neighbors. An isolated reading that differs from
+// the neighbor average by >25% is almost certainly noise (hand, cable, near-field
+// reflection) and is discarded before entering the point cloud.
+static bool isOutlier(const float d[8][8], int r, int c, float maxR) {
+    float val = d[r][c];
+    float sum = 0.0f;
+    int   cnt = 0;
+    for (int dr = -1; dr <= 1; dr++) {
+        for (int dc = -1; dc <= 1; dc++) {
+            if (dr == 0 && dc == 0) continue;
+            int nr = r + dr, nc = c + dc;
+            if (nr < 0 || nr >= 8 || nc < 0 || nc >= 8) continue;
+            float nv = d[nr][nc];
+            if (nv >= 100.0f && nv <= maxR) { sum += nv; cnt++; }
+        }
+    }
+    if (cnt < 2) return false;   // edge/corner — too few neighbors to judge
+    float avg = sum / cnt;
+    return fabsf(val - avg) > avg * 0.25f;
+}
+
 // ── Capture ───────────────────────────────────────────────────────────────────
 static void storePoint(float wx, float wy, float wz, float dist) {
     int16_t px = (int16_t)constrain((int)wx,-32767,32767);
@@ -164,6 +178,13 @@ static void storePoint(float wx, float wy, float wz, float dist) {
 static void captureScan() {
     if (!TofState::ready || !ImuState::ready || !pts) return;
 
+    // Capture-rate gate: skip if orientation hasn't changed enough.
+    float dq = fabsf(ImuState::qR - s_capQR) + fabsf(ImuState::qI - s_capQI)
+             + fabsf(ImuState::qJ - s_capQJ) + fabsf(ImuState::qK - s_capQK);
+    if (dq < CAP_DQ) return;
+    s_capQR = ImuState::qR; s_capQI = ImuState::qI;
+    s_capQJ = ImuState::qJ; s_capQK = ImuState::qK;
+
     float qr=ImuState::qR, qi=ImuState::qI, qj=ImuState::qJ, qk=ImuState::qK;
     float d[8][8];
     for (int r=0; r<8; r++)
@@ -173,27 +194,31 @@ static void captureScan() {
     float maxR = (float)cfgMap3dMaxRange();
 
     if (cfgMap3dBilinear()) {
-        // True bilinear interpolation at 8× density.
-        // Weights each of the 4 surrounding zone distances by (1-dt_r)*(1-dt_c) etc.
-        // so the sampled distance varies smoothly across zone boundaries — no seams.
-        constexpr float STEP = 1.0f / 8;
+        // Bilinear interpolation — pre-filter outlier zones, then sample at
+        // 1/3 step (3 samples between zones = 21×21 = 441 pts per scan).
+        // The original 1/8 step (64×64 = 4096 pts) flooded the voxel hash map.
+        float df[8][8];
+        for (int r=0; r<8; r++)
+            for (int c=0; c<8; c++)
+                df[r][c] = (!isOutlier(d,r,c,maxR) && d[r][c]>=100.0f && d[r][c]<=maxR)
+                           ? d[r][c] : 0.0f;
+
+        constexpr float STEP = 1.0f / 3;
         for (float fr = 0.0f; fr < 8.0f; fr += STEP) {
             int r0 = constrain((int)fr, 0, 7);
             int r1 = min(r0 + 1, 7);
-            float wr1 = fr - r0;          // weight toward r1
-            float wr0 = 1.0f - wr1;
+            float wr1 = fr - r0, wr0 = 1.0f - wr1;
             for (float fc = 0.0f; fc < 8.0f; fc += STEP) {
                 int c0 = constrain((int)fc, 0, 7);
                 int c1 = min(c0 + 1, 7);
-                float wc1 = fc - c0;      // weight toward c1
-                float wc0 = 1.0f - wc1;
-                float w00=wr0*wc0, w01=wr0*wc1, w10=wr1*wc0, w11=wr1*wc1;
+                float wc1 = fc - c0, wc0 = 1.0f - wc1;
+                float nb[4] = {df[r0][c0], df[r0][c1], df[r1][c0], df[r1][c1]};
+                float wb[4] = {wr0*wc0, wr0*wc1, wr1*wc0, wr1*wc1};
                 float dist = 0, wsum = 0;
-                float nb[4] = {d[r0][c0], d[r0][c1], d[r1][c0], d[r1][c1]};
-                float wb[4] = {w00, w01, w10, w11};
                 for (int i = 0; i < 4; i++)
-                    if (nb[i] >= 50.0f && nb[i] <= maxR) { dist += wb[i]*nb[i]; wsum += wb[i]; }
-                if (wsum < 0.01f) continue;
+                    if (nb[i] > 0.0f) { dist += wb[i]*nb[i]; wsum += wb[i]; }
+                // All 4 corners must be valid — no interpolation across noise gaps
+                if (wsum < 0.99f) continue;
                 dist /= wsum;
                 float ah=(fc-3.5f)*ZONE_STEP, av=(fr-3.5f)*ZONE_STEP;
                 float lx=sinf(ah), ly=sinf(av), lz=cosf(ah)*cosf(av);
@@ -203,11 +228,12 @@ static void captureScan() {
             }
         }
     } else {
-        // Raw 64 zones — no upsampling.
+        // Raw 64 zones — apply outlier check per zone.
         for (int z = 0; z < 64; z++) {
             int r = z/8, c = z%8;
             float dist = d[r][c];
-            if (dist < 50.0f || dist > maxR) continue;
+            if (dist < 100.0f || dist > maxR) continue;
+            if (isOutlier(d, r, c, maxR)) continue;
             float ah=(c-3.5f)*ZONE_STEP, av=(r-3.5f)*ZONE_STEP;
             float lx=sinf(ah), ly=sinf(av), lz=cosf(ah)*cosf(av);
             float wx,wy,wz;
@@ -303,6 +329,7 @@ void drawMap3dBase() {
     nPts = 0;
     s_newPoints = false;
     s_lastQR = s_lastQI = s_lastQJ = s_lastQK = 0.0f;
+    s_capQR  = s_capQI  = s_capQJ  = s_capQK  = 0.0f;
     Display::tft.fillScreen(Display::Colors::BG);
     Display::drawHeader("3D MAP", false);
     drawButtons();

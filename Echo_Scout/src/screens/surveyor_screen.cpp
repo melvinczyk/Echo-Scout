@@ -114,8 +114,8 @@ static void applyViewRot(float x, float y, float z,
 }
 
 // ─── Projection ───────────────────────────────────────────────────────────────
-static constexpr float PROJ_DIST = 280.0f;
-static constexpr float PROJ_SCALE = 55.0f;
+static constexpr float PROJ_DIST  = 280.0f;
+static constexpr float PROJ_SCALE = 95.0f;   // was 55 — fills more of the viz area
 
 static void projectRoomPt(float x, float y, float z, float normScale,
                            int& sx, int& sy)
@@ -226,16 +226,16 @@ static void drawInfoBar() {
     Display::tft.drawFastHLine(0, INFO_Y+INFO_H-1, Display::SCREEN_W, Display::Colors::SEP);
     if (!s_liveOk) {
         Display::tft.setTextColor(Display::Colors::GREEN_FAINT, Display::Colors::BG);
-        Display::tft.drawCentreString("POINT AT SURFACE", 120, INFO_Y+6, 1);
+        Display::tft.drawCentreString("POINT AT A SURFACE TO CAPTURE", 120, INFO_Y+3, 1);
         return;
     }
     char buf[32];
     sprintf(buf,"DIST %.2fm", s_liveDist/1000.0f);
     Display::tft.setTextColor(Display::Colors::GREEN, Display::Colors::BG);
-    Display::tft.drawString(buf, 6, INFO_Y+5, 2);
+    Display::tft.drawString(buf, 6, INFO_Y+3, 1);
     sprintf(buf,"TILT %.1fdeg", s_liveTilt);
     Display::tft.setTextColor(Display::Colors::AMBER, Display::Colors::BG);
-    Display::tft.drawString(buf, 145, INFO_Y+8, 1);
+    Display::tft.drawRightString(buf, Display::SCREEN_W-6, INFO_Y+3, 1);
 }
 
 static void drawSurfBtn(int s) {
@@ -246,14 +246,14 @@ static void drawSurfBtn(int s) {
     Display::tft.fillRect(bx,by,bw,bh,fillCol);
     Display::tft.drawRect(bx,by,bw,bh,frameCol);
     Display::tft.setTextColor(frameCol,fillCol);
-    Display::tft.drawString(SURF_LABELS[s],bx+5,by+4,1);
+    Display::tft.drawCentreString(SURF_LABELS[s], bx+bw/2, by+5, 1);
     if (cap) {
         char buf[12]; sprintf(buf,"%.2fm",s_surfDist[s]/1000.0f);
         Display::tft.setTextColor(Display::Colors::GREEN,fillCol);
-        Display::tft.drawString(buf,bx+5,by+13,1);
+        Display::tft.drawCentreString(buf, bx+bw/2, by+18, 2);
     } else {
         Display::tft.setTextColor(Display::Colors::GREEN_FAINT,fillCol);
-        Display::tft.drawString("--",bx+5,by+13,1);
+        Display::tft.drawCentreString("--", bx+bw/2, by+18, 2);
     }
 }
 

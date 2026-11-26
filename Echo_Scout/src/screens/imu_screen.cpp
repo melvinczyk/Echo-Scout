@@ -14,11 +14,14 @@ void drawImuBase() {
     }
 
     static const TabManager::TabEntry tabs[] = {
-        {"CUBE", CubeTab::drawTab,  CubeTab::tick,  nullptr},
-        {"PLMB", PlumbTab::drawTab, PlumbTab::tick, nullptr},
-        {"SCPE", ScopeTab::drawTab, ScopeTab::tick, nullptr},
+        {"CUBE", CubeTab::drawTab,    CubeTab::tick,    nullptr},
+        {"PLMB", PlumbTab::drawTab,   PlumbTab::tick,   nullptr},
+        {"SCPE", ScopeTab::drawTab,   ScopeTab::tick,   nullptr},
+        {"HRZN", HorizonTab::drawTab, HorizonTab::tick, nullptr},
+        {"AXES", AxesTab::drawTab,    AxesTab::tick,    nullptr},
+        {"GRAV", GravityTab::drawTab, GravityTab::tick, nullptr},
     };
-    TabManager::init(tabs, 3);
+    TabManager::init(tabs, 6);
 }
 
 void tickIMU() {

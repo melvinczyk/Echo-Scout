@@ -18,6 +18,10 @@ namespace RadarState {
     inline float slotY[3] = {};
 
     inline bool farZone[4] = {};
+
+    // IMU motion compensation
+    inline bool  deviceMoving = false;   // true when device is rotating
+    inline float confidence   = 1.0f;   // 0.0 (unreliable) → 1.0 (solid)
 }
 
 namespace TofState {
@@ -34,6 +38,9 @@ namespace ImuState {
     inline bool calibrated = false;
     inline float calR = 1.0f, calI = 0.0f, calJ = 0.0f, calK = 0.0f;
     inline uint32_t lastMotionMs = 0;
+    // Gravity-removed linear acceleration (m/s²), world frame
+    inline float linAccX = 0.0f, linAccY = 0.0f, linAccZ = 0.0f;
+    inline bool  linAccReady = false;
 }
 
 #endif

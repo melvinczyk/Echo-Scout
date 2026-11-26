@@ -136,6 +136,16 @@ static void drawSurveyorButton() {
     Display::tft.drawCentreString("SURVEYOR", bx + bw/2, by + bh/2 - 8, 1);
 }
 
+static void drawTrackerButton() {
+    constexpr int bx = MenuScreen::TRACK_X, by = MenuScreen::TRACK_Y,
+                  bw = MenuScreen::TRACK_W, bh = MenuScreen::TRACK_H;
+    Display::tft.fillRect(bx, by, bw, bh, Display::Colors::BG);
+    Display::tft.drawRect(bx,   by,   bw,   bh,   Display::Colors::GREEN_FAINT);
+    Display::tft.drawRect(bx+2, by+2, bw-4, bh-4, Display::Colors::GREEN_DIM);
+    Display::tft.setTextColor(Display::Colors::GREEN_DIM, Display::Colors::BG);
+    Display::tft.drawCentreString("TRACKER", bx + bw/2, by + bh/2 - 8, 1);
+}
+
 
 void drawPowerButton() {
     constexpr int bx = MenuScreen::POWER_X, by = MenuScreen::POWER_Y,
@@ -175,6 +185,7 @@ void startMenu() {
     drawLaunchButton(true);
     drawMapButton();
     drawSurveyorButton();
+    drawTrackerButton();
     for (const Display::Button& b : toolButtons)  Display::drawButton(b);
     for (const Display::Button& b : utilButtons)  Display::drawButton(b);
     drawPowerButton();

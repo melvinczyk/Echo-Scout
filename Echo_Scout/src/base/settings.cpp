@@ -2,6 +2,7 @@
 #include "base/measurements.h"
 #include "base/grid.h"
 #include "base/config.h"
+#include "screens/map3d_screen.h"
 #include <Arduino.h>
 #include <Preferences.h>
 
@@ -80,5 +81,6 @@ void applySettings() {
     ledcWrite(Config::BL_PWM_CH, blVals[cfg.brightnessIdx]);
     Measurements::distUnit  = (Measurements::DistUnit)cfg.distUnitIdx;
     Measurements::speedUnit = (Measurements::SpeedUnit)cfg.speedUnitIdx;
+    map3dRebuildLUT();   // rebuild colour table whenever palette or max-range changes
     saveSettings();
 }

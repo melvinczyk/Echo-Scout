@@ -15,6 +15,7 @@
 #include "screens/tof_screen.h"
 #include "screens/map3d_screen.h"
 #include "screens/surveyor_screen.h"
+#include "screens/tracker_screen.h"
 #include <esp_sleep.h>
 
 
@@ -29,6 +30,9 @@ static void menuOnTouch(int tx, int ty) {
     } else if (inRect(tx, ty, MenuScreen::SURV_X, MenuScreen::SURV_Y,
                                MenuScreen::SURV_W, MenuScreen::SURV_H)) {
         ScreenManager::switchScreen(Display::Screen::SURVEYOR);
+    } else if (inRect(tx, ty, MenuScreen::TRACK_X, MenuScreen::TRACK_Y,
+                               MenuScreen::TRACK_W, MenuScreen::TRACK_H)) {
+        ScreenManager::switchScreen(Display::Screen::TRACKER);
     } else if (inRect(tx, ty, MenuScreen::SCANNER_X, MenuScreen::SCANNER_Y,
                                MenuScreen::SCANNER_W, MenuScreen::SCANNER_H)) {
         ScreenManager::switchScreen(Display::Screen::TOF);
@@ -80,7 +84,8 @@ static const ScreenEntry screenTable[] = {
     { drawSpiritBase,     tickSpirit,  spiritOnTouch      },
     { drawTofBase,        tickTof,     handleTofTouch     },
     { drawMap3dBase,      tickMap3d,   handleMap3dTouch   },
-    { drawSurveyorBase,   tickSurveyor, handleSurveyorTouch },
+    { drawSurveyorBase,   tickSurveyor,  handleSurveyorTouch  },
+    { drawTrackerBase,    tickTracker,   handleTrackerTouch   },
 };
 
 }
@@ -158,6 +163,23 @@ void ScreenManager::handleTouch() {
             // Only suppress tap if the drag was in the viz area
             if (!dragMoved || !SurveyorScreen::dragWasInViz())
                 handleSurveyorTouch(tx, ty);
+        }
+    } else if (AppState::currentScreen == Display::Screen::TRACKER) {
+        if (pressed) {
+            if (inRect(tx, ty, 3, 3, 64, Display::HEADER_H - 6)) {
+                switchScreen(Display::Screen::MENU);
+            } else {
+                handleTrackerDragBegin(tx, ty);
+                startX = tx; startY = ty;
+                dragMoved = false;
+            }
+        } else if (held) {
+            int dx = abs(tx - startX), dy = abs(ty - startY);
+            if (dx > 10 || dy > 10) dragMoved = true;
+            if (dragMoved) handleTrackerDrag(tx, ty);
+        } else if (released) {
+            if (!dragMoved || !TrackerScreen::dragWasInViz())
+                handleTrackerTouch(tx, ty);
         }
     } else if (pressed) {
         if (AppState::currentScreen != Display::Screen::MENU &&
